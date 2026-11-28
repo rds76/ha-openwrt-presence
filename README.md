@@ -7,7 +7,9 @@
 [![GitHub release](https://img.shields.io/github/v/release/rds76/ha-openwrt-presence)](https://github.com/rds76/ha-openwrt-presence/releases/latest)
 [![GitHub License](https://img.shields.io/github/license/rds76/ha-openwrt-presence)](LICENSE)
 ![GitHub Validate](https://img.shields.io/github/actions/workflow/status/rds76/ha-openwrt-presence/validate.yaml?label=validate)
+<!-- ha-marketplace:exclude-start -->
 [![Marketplace / HACS](https://img.shields.io/badge/Marketplace-HACS-41BDF5?logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/hacs_repository/?owner=rds76&repository=ha-openwrt-presence&category=integration)
+<!-- ha-marketplace:exclude-end -->
 [![GitHub stars](https://img.shields.io/github/stars/rds76/ha-openwrt-presence?style=social)](https://github.com/rds76/ha-openwrt-presence/stargazers)
 
 Wi-Fi presence detection for Home Assistant using OpenWrt access points and the LuCI RPC API.
@@ -46,6 +48,7 @@ The compatibility target is based on source-code review; it is not a claim that 
 
 Follow the LuCI RPC setup instructions in the [Home Assistant OpenWrt documentation](https://www.home-assistant.io/integrations/luci/) for each monitored router.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (Home Assistant 2026.11 or newer)
@@ -85,6 +88,7 @@ config/
 ```
 
 If upgrading from the MQTT version, follow [Migrating from the MQTT version](#migrating-from-the-mqtt-version) before starting the replacement.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
