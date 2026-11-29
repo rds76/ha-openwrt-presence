@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import Any
 
@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CONSIDER_HOME,
@@ -67,10 +68,28 @@ class TrackRuntime:
     consider_home: int
     icon: str | None = None
     last_seen: float | None = None
+    last_seen_at: datetime | None = None
     last_state: bool | None = None
 
 
-class PresenceCoordinator(DataUpdateCoordinator[dict[str, bool]]):
+@dataclass(frozen=True)
+class Observation:
+    """Where a MAC was seen during one poll."""
+
+    host: str
+    interface: str
+
+
+@dataclass(frozen=True)
+class TrackState:
+    is_home: bool
+    mac: str | None
+    ap: str | None
+    interface: str | None
+    last_seen: datetime | None
+
+
+class PresenceCoordinator(DataUpdateCoordinator[dict[str, TrackState]]):
     """Poll routers once for all native presence trackers."""
 
     def __init__(
@@ -141,13 +160,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, bool]]):
                 "credentials in configuration.yaml and restart Home Assistant."
             )
 
-    async def _poll_client(self, client: LuciClient, interfaces: list[str]) -> set[str]:
+    async def _poll_client(
+        self, client: LuciClient, interfaces: list[str]
+    ) -> dict[str, Observation]:
         if client.host in self._disabled_hosts:
-            return set()
-        seen: set[str] = set()
+            return {}
+        seen: dict[str, Observation] = {}
         for interface in interfaces:
             try:
-                seen |= await client.wifi_assoc_macs(interface)
+                stations = await client.wifi_assoc_macs(interface)
             except LuciCredentialsError:
                 self._disable_client(client)
                 break
@@ -155,23 +176,42 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, bool]]):
                 break
             except LuciRpcError as exc:
                 _LOGGER.error("LuCI poll failed (%s/%s): %s", client.host, interface, exc)
+                continue
+            for mac in stations:
+                seen.setdefault(mac, Observation(client.host, interface))
         return seen
 
-    async def _async_update_data(self) -> dict[str, bool]:
+    async def _async_update_data(self) -> dict[str, TrackState]:
         results = await asyncio.gather(
             *(self._poll_client(client, ifaces) for client, ifaces in self._clients)
         )
-        seen: set[str] = set().union(*results)
+        # Routers and interfaces are in configuration order; the first sighting wins.
+        seen: dict[str, Observation] = {}
+        for result in results:
+            for mac, observation in result.items():
+                seen.setdefault(mac, observation)
         now = monotonic()
-        states: dict[str, bool] = {}
+        states: dict[str, TrackState] = {}
         for track in self.tracks:
-            if track.macs & seen:
+            matched = next(
+                ((mac, seen[mac]) for mac in sorted(track.macs) if mac in seen), None
+            )
+            observation = matched[1] if matched else None
+            if observation is not None:
                 track.last_seen = now
+                track.last_seen_at = dt_util.utcnow()
             is_home = (
                 track.last_seen is not None
                 and now - track.last_seen <= track.consider_home
             )
-            states[track.object_id] = is_home
+            states[track.object_id] = TrackState(
+                is_home=is_home,
+                mac=matched[0] if matched else None,
+                ap=observation.host if observation else None,
+                interface=observation.interface if observation else None,
+                # Kept constant while connected to avoid a state write on every poll.
+                last_seen=None if observation else track.last_seen_at,
+            )
             if is_home != track.last_state:
                 _LOGGER.info(
                     "Presence: %s (object_id=%s macs=%s) => %s "

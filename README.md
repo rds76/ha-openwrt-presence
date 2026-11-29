@@ -225,6 +225,19 @@ The initial entity ID is suggested from the track ID. Existing registry entries 
 
 Trackers belong to the integration but are not grouped under a shared device in the Home Assistant device registry. A track may aggregate several MAC addresses, so no arbitrary single MAC is used to represent it as a physical device.
 
+### Attributes
+
+Each tracker exposes where it was last observed:
+
+| Attribute | Meaning |
+| --- | --- |
+| `mac` | MAC address of the track's device that is currently associated (useful when a track has several). |
+| `ap` | Host of the router that currently sees the device. |
+| `interface` | Wi-Fi interface it is associated with. |
+| `last_seen` | UTC time the device was last observed. `None` while it is associated, set once it disappears, so it does not change on every poll. Kept in memory only, so it is empty after a Home Assistant restart until the device is seen again. |
+
+`mac`, `ap` and `interface` are `None` while the device is not currently associated, including during the grace period. If several routers, interfaces or MAC addresses of one track match, the first one in configuration order (MAC addresses sorted) is used.
+
 ### Associated zone
 
 Home Assistant manages the associated zone of each tracker. The default is **Home** (`zone.home`).

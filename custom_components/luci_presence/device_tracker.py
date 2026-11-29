@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.device_tracker import ScannerEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -40,4 +42,14 @@ class PresenceTracker(CoordinatorEntity[PresenceCoordinator], ScannerEntity):
 
     @property
     def is_connected(self) -> bool:
-        return self.coordinator.data[self._object_id]
+        return self.coordinator.data[self._object_id].is_home
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        state = self.coordinator.data[self._object_id]
+        return {
+            "mac": state.mac,
+            "ap": state.ap,
+            "interface": state.interface,
+            "last_seen": state.last_seen.isoformat() if state.last_seen else None,
+        }
